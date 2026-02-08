@@ -76,6 +76,10 @@ fn remoterun(args: &Vec<String>) {
         .map(|s| s.trim().trim_matches('"').to_string())
         .unwrap_or_else(|| "hexapod".to_string());
 
+    let process_name = config.get("process_name")
+        .and_then(|v| v.as_str())
+        .unwrap_or(&binary_name);
+
     // 1. Build the binary
     println!("Building binary for target '{}'...", target);
     let status = Command::new("cargo")
@@ -95,7 +99,12 @@ fn remoterun(args: &Vec<String>) {
         pi_host
     };
 
-    // 2. Remove existing binary on Raspberry Pi
+    // 2. Stop running process and remove existing binary on Raspberry Pi
+    println!("Stopping running process on Raspberry Pi (if present)...");
+    let _ = Command::new("ssh")
+        .args(&[&format!("{}@{}", pi_user, pi_host), &format!("sudo pkill {}", process_name)])
+        .status();
+
     println!("Removing existing binary on Raspberry Pi (if present)...");
     let _ = Command::new("ssh")
         .args(&[&format!("{}@{}", pi_user, pi_host), &format!("rm -f {}{}", pi_path, binary_name)])
@@ -118,7 +127,7 @@ fn remoterun(args: &Vec<String>) {
     println!("Running binary on Raspberry Pi...");
     println!("*********************************");
     let mut child = Command::new("ssh")
-        .args(&[&format!("{}@{}", pi_user, pi_host), &format!("chmod +x {} && sudo {}{}", pi_path, pi_path, binary_name)])
+        .args(&[&format!("{}@{}", pi_user, pi_host), &format!("chmod +x {} && sudo -E {}{}", pi_path, pi_path, binary_name)])
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit())
         .spawn()
